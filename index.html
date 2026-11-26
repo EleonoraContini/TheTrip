@@ -13,11 +13,11 @@
   --muted: #52606D;
   --primary: #33475B;
   --on-primary: #FFFFFF;
-  --danger: #8A2E0B;
+  --danger: #B84C08;
   --focus: #33475B;
   --on-mark: #FFFFFF;
   --pos-bg: #DDF1E4; --pos: #2E7D4F; --pos-text: #14472B;
-  --neg-bg: #FDE7D6; --neg: #C2570C; --neg-text: #6F3006;
+  --neg-bg: #FDE7D6; --neg: #C2570C; --neg-text: #A84508;
   --neu-bg: #E7E9EC; --neu: #6B7684; --neu-text: #1F2933;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
 }
@@ -388,6 +388,11 @@ h2 { font-size: 19px; line-height: 25px; font-weight: 700; }
 .grab { background: var(--line); }
 .shead h2 { font-size: 22px; line-height: 28px; font-weight: 800; letter-spacing: -.5px; }
 .sbhead h2 { font-weight: 800; }
+.sbhead .reset { margin-left: auto; padding-right: 0; color: var(--danger); }
+#w-time { -webkit-appearance: none; appearance: none; text-align: left; font-family: inherit; color: var(--text); min-width: 0; }
+select.input { font-family: inherit; color: var(--text); -webkit-appearance: none; appearance: none; padding-right: 44px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23101a46' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23f1eeff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); } }
+:root[data-theme="dark"] select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23f1eeff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 .sans { border-radius: 14px; }
 .legend2 i { border-radius: 8px; }
 .scroll { padding-bottom: 88px; }
@@ -1509,7 +1514,7 @@ var Logic = (() => {
 
   // ---------- view state ----------
   var view = settings.onboarded ? { name: 'tabs', tab: 'home' } : { name: 'onboarding' };
-  var ui = { obStep: 0, obName: 'Medikinet', obDose: '', obStart: today(), day: today(), ovDays: 7, ql: null, rmQl: null, toast: '', setMode: 'list', fName: '', fDose: '', fStart: today(), err: '' };
+  var ui = { obStep: 0, obName: 'Medikinet', obDose: '', obStart: today(), day: today(), ovDays: 0, ql: null, rmQl: null, toast: '', setMode: 'list', fName: '', fDose: '', fStart: today(), err: '' };
 
   function go(v) { view = v; ui.err = ''; render(true); }
 
@@ -1702,7 +1707,7 @@ var Logic = (() => {
     var all = ui.ovDays === 0, days = ui.ovDays;
     if (all) { var ds = Object.keys(entries).concat(Object.keys(quickLogs)).sort(); days = ds.length ? Math.round((new Date(today() + 'T00:00:00') - new Date(ds[0] + 'T00:00:00')) / 86400000) + 1 : 1; }
     var ov = L.computeOverview(entryList(), days, today(), allQuickLogs());
-    var chips = '<div class="chips" role="radiogroup" aria-label="Period"><button class="chip" role="radio" aria-checked="' + (ui.ovDays === 7) + '" data-action="ov" data-days="7">Last 7 days</button><button class="chip" role="radio" aria-checked="' + (ui.ovDays === 30) + '" data-action="ov" data-days="30">Last 30 days</button><button class="chip" role="radio" aria-checked="' + all + '" data-action="ov" data-days="0">All entries</button></div>';
+    var chips = '<div class="field"><label for="ov-sel" class="visually-hidden">Show</label><select class="input" id="ov-sel" data-bind="ov-days" aria-label="Which entries to show"><option value="0"' + (all ? ' selected' : '') + '>All entries</option><option value="7"' + (ui.ovDays === 7 ? ' selected' : '') + '>Last 7 days</option><option value="30"' + (ui.ovDays === 30 ? ' selected' : '') + '>Last 30 days</option></select></div>';
     if (!ov.logged) return chips + '<p class="muted sep">Nothing to show yet. Answer a few days and your overview will appear here.</p>';
     var strip = ov.strip.map(function (d) {
       var up = d.logged && d.pos > 0 ? '<div class="bar" style="height:' + Math.max(3, Math.min(d.pos, 10) / 10 * 28) + 'px;background:var(--pos)"></div>' : '';
@@ -1746,13 +1751,18 @@ var Logic = (() => {
       return '<button type="button" class="opt ' + cls + '" role="' + (multi ? 'checkbox' : 'radio') + '" aria-checked="' + sel + '" aria-label="' + esc(label) + '" data-action="toggle" data-o="' + esc(o.id) + '">' +
         (q.timing ? '' : icon(o.valence)) + '<span class="t">' + esc(o.label) + '</span><span class="mark ' + (multi ? 'sq' : 'rd') + '" aria-hidden="true"></span></button>';
     }).join('');
+    if (q.id === 'q1') {
+      var q1sel = ans.selected[0] || (ans.notRecorded ? '' : 'morning');
+      opts = '<select class="input" id="w-q1" data-bind="w-q1" aria-label="' + esc(q.short) + '">' + (q1sel ? '' : '<option value="" selected disabled>Not recorded</option>') +
+        q.options.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === q1sel ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select>';
+    }
     var extra = '';
     if (q.id === 'q1') {
       var doseVal = view.doseText !== undefined ? view.doseText : (e.details.doseMg !== undefined ? String(e.details.doseMg) : '');
       var timeVal = view.timeText !== undefined ? view.timeText : (e.details.takenTime || '');
       var bad = timeVal.length > 0 && !L.isValidTime(timeVal);
-      extra = '<div class="sep"><p class="muted" style="font-weight:700;margin-bottom:12px">More details (optional)</p>' + field('w-dose', 'Dose (mg)', doseVal, { mode: 'decimal' }) +
-        '<div class="field"><label for="w-time">Approximate time</label><p class="hint" id="w-time-hint">' + (bad ? 'Use 24-hour time, like 08:30.' : 'For example 08:30') + '</p><input class="input" id="w-time" data-bind="w-time" value="' + esc(timeVal) + '" inputmode="numeric" maxlength="5" placeholder="08:30" autocomplete="off"></div>' +
+      extra = '<div class="sep">' + field('w-dose', 'Dose (mg)', doseVal, { mode: 'decimal' }) +
+        '<div class="field"><label for="w-time">Approximate time</label><input class="input" id="w-time" type="time" data-bind="w-time" value="' + esc(L.isValidTime(timeVal) ? timeVal : '') + '"></div>' +
         '<p style="font-weight:600;margin-bottom:8px">Taken with or shortly after food?</p><div class="chips" role="radiogroup" aria-label="Taken with food"><button class="chip" role="radio" aria-checked="' + (e.details.withFood === true) + '" data-action="food" data-v="yes">Yes</button><button class="chip" role="radio" aria-checked="' + (e.details.withFood === false) + '" data-action="food" data-v="no">No</button></div></div>';
     }
     if (q.id === 'q10') {
@@ -1767,7 +1777,8 @@ var Logic = (() => {
   function advance() {
     var e = entries[view.date], q = L.QUESTIONS[view.index], ans = e.answers[q.id] || { selected: [] }, pn = partOf(view.index), P = PARTS[pn];
     var answers = JSON.parse(JSON.stringify(e.answers));
-    if (!L.isAnswered(ans) && !ans.notRecorded) answers[q.id] = { selected: [], skipped: true, note: ans.note };
+    if (q.id === 'q1' && !L.isAnswered(ans) && !ans.notRecorded) answers[q.id] = { selected: ['morning'], skipped: false, note: ans.note };
+    else if (!L.isAnswered(ans) && !ans.notRecorded) answers[q.id] = { selected: [], skipped: true, note: ans.note };
     var base = Object.assign({}, e, { answers: answers, updatedAt: now() });
     if (view.edit) { putEntry(base); go(view.ret === 'same' ? { name: 'same', date: e.date, part: view.retPart } : { name: 'summary', date: e.date, part: view.sumPart }); }
     else if (view.index === P.to) {
@@ -1830,10 +1841,10 @@ var Logic = (() => {
       } else {
         chips = '<div class="small muted">' + (a && a.notRecorded ? 'Not recorded' : 'No answer') + '</div>'; st = 'Add';
       }
-      return '<button class="srow" data-action="sum-edit" data-i="' + qi + '" aria-label="' + st + ' ' + esc(q.short) + '"><span class="n">' + (qi + 1) + '</span><span class="sq"><b>' + esc(q.short) + '</b>' + chips + '</span><span class="s">' + st + '</span></button>';
+      return '<button class="srow" data-action="sum-edit" data-i="' + qi + '" aria-label="' + st + ' ' + esc(q.short) + '"><span class="n">' + (qi + 1) + '</span><span class="sq"><b>' + esc(q.short) + '</b>' + chips + '</span>' + (st === 'Add' ? '<span class="s">Add</span>' : '') + '</button>';
     }).join('');
     var more = !partDone(e, n) ? partRow(e.date, n, e) : '';
-    return '<div class="card sblock" data-part="' + n + '"><div class="sbhead"><h2>' + esc(P.short) + '</h2><button class="link" data-action="reset-part" data-p="' + n + '" aria-label="Reset ' + esc(P.short) + '">Reset</button></div>' +
+    return '<div class="card sblock" data-part="' + n + '"><div class="sbhead"><h2>' + esc(P.short) + '</h2><button class="link reset" data-action="reset-part" data-p="' + n + '" aria-label="Reset ' + esc(P.short) + '">Reset</button></div>' +
       (tl.length ? '<div class="sbdet">' + tl.map(function (x) { return '<div class="rowsum"><span>' + esc(x.label) + '</span><span>' + esc(x.value) + '</span></div>'; }).join('') + '</div>' : '') + rows + '</div>' + more;
   }
   function renderSummary() {
@@ -2161,7 +2172,7 @@ var Logic = (() => {
         if (ui.obStep === 3) { settings = { onboarded: true, medications: [{ id: newId(), name: ui.obName.trim(), doseMg: parseDose(ui.obDose), startDate: ui.obStart }] }; saveSettings(); go({ name: 'tabs', tab: 'home' }); break; }
         ui.obStep++; ui.err = ''; render(); break;
       case 'toast-close': ui.toast = ''; var tn = document.getElementById('toast'); if (tn) tn.remove(); break;
-      case 'tab': ui.toast = ''; ui.rmQl = null; ui.backTab = null; view = { name: 'tabs', tab: d.tab }; ui.setMode = 'list'; render(true); break;
+      case 'tab': if (d.tab === 'overview') ui.ovDays = 0; ui.toast = ''; ui.rmQl = null; ui.backTab = null; view = { name: 'tabs', tab: d.tab }; ui.setMode = 'list'; render(true); break;
       case 'reload-app': try { location.reload(); } catch (x) { ui.toast = 'Close the app and open it again to update.'; render(true); } break;
       case 'goto-day': ui.day = d.date; render(true); break;
       case 'day-prev': ui.day = L.addDays(ui.day, -1); render(); break;
@@ -2315,6 +2326,11 @@ var Logic = (() => {
   });
   app.addEventListener('change', function (ev) {
     var t = ev.target;
+    if (t.getAttribute && t.getAttribute('data-bind') === 'ov-days') { ui.ovDays = Number(t.value); render(); return; }
+    if (t.getAttribute && t.getAttribute('data-bind') === 'w-q1') {
+      var q1 = L.QUESTIONS[view.index], e1 = entries[view.date], a1 = e1.answers[q1.id] || { selected: [] };
+      setAnswer({ selected: [t.value], skipped: false, note: a1.note }); return;
+    }
     if (t.id === 'imp-file' && t.files && t.files[0]) {
       var rd = new FileReader();
       rd.onload = function () { view.text = String(rd.result || ''); view.plan = null; view.error = null; render(); };
