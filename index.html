@@ -1520,7 +1520,7 @@ var Logic = (() => {
   function qlRow(l, withRemove) {
     var items = l.items.map(function (it) { var o = optOf(it.q, it.o); return o ? '<div class="li">' + icon(o.valence, true) + '<span>' + esc(o.label) + '</span></div>' : ''; }).join('');
     var rm = '';
-    if (withRemove) rm = '<button class="rm" data-action="ql-rm" data-id="' + esc(l.id) + '" aria-label="Remove the log from ' + esc(l.time) + '">Remove</button>';
+    if (withRemove) rm = '<button class="rm" data-action="ql-edit" data-id="' + esc(l.id) + '" aria-label="Edit the log from ' + esc(l.time) + '">Edit</button><button class="rm" data-action="ql-rm" data-id="' + esc(l.id) + '" aria-label="Remove the log from ' + esc(l.time) + '">Remove</button>';
     return '<div class="qlrow"><span class="tm">' + esc(l.time) + '</span><div style="flex:1;min-width:0">' + items + (l.note ? '<div class="small muted">' + esc(l.note) + '</div>' : '') + rm + '</div></div>';
   }
 
@@ -1609,7 +1609,7 @@ var Logic = (() => {
       ic = '<span class="pic" aria-hidden="true">' + n + '</span>'; sub = plural(cnt, 'question', 'questions');
       var started = partAnswered(e, n);
       act = '<button class="btn primary" data-action="start-part" data-date="' + date + '" data-part="' + n + '">' + (started ? 'Continue' : 'Start') + '</button>';
-      if (!started) { var src = copySource(date, n); if (src) act += '<button class="btn" data-action="same" data-date="' + date + '" data-part="' + n + '">Same as yesterday</button>'; }
+      if (!started) { var src = copySource(date, n); if (src) act += '<button class="btn" data-action="same" data-date="' + date + '" data-part="' + n + '">' + (date === today() ? 'Same as yesterday' : 'Same as the day before') + '</button>'; }
     } else { ic = '<span class="pic" aria-hidden="true">–</span>'; sub = isToday ? (n === 3 ? 'Tomorrow at 7 am' : 'Opens at ' + P.time) : 'Not available yet'; }
     return '<div class="card part' + (done ? ' isdone' : '') + '"><div class="phead">' + ic + '<div style="flex:1;min-width:0"><b>' + esc(P.short) + '</b><div class="small muted">' + esc(P.label) + ' · ' + esc(sub) + (!avail && !done && isToday ? '' : '') + '</div></div></div>' + act + '</div>';
   }
@@ -1696,7 +1696,7 @@ var Logic = (() => {
     var months = calMonths(), t = today(), keys = Object.keys(entries).sort(), first = keys.length ? keys[0] : null;
     if (ui.calIdx === undefined || ui.calIdx < 0 || ui.calIdx >= months.length) ui.calIdx = months.length - 1;
     var done = keys.filter(function (k) { return entries[k].status !== 'in_progress'; }).length, started = keys.length - done;
-    var sel = ui.calSel && !entries[ui.calSel] && ui.calSel <= t ? ui.calSel : null;
+    var sel = null;
     return '<div class="calhead"><button class="calnav" data-action="cal-prev" aria-label="Previous month"' + (ui.calIdx === 0 ? ' disabled' : '') + '>‹</button><h2 id="cal-title" aria-live="polite">' + esc(monthTitle(months[ui.calIdx])) + '</h2><button class="calnav" data-action="cal-next" aria-label="Next month"' + (ui.calIdx === months.length - 1 ? ' disabled' : '') + '>›</button></div>' +
       '<div class="cal" id="cal" role="group" aria-label="Month calendar. Swipe sideways for other months.">' + months.map(function (mo) { return monthHtml(mo, first, t); }).join('') + '</div>' +
       '<div class="legend2" aria-label="Key"><span class="k"><i style="background:var(--primary);color:var(--on-primary)">✓</i>Logged</span><span class="k"><i style="border:2px solid var(--primary);color:var(--primary)">✓</i>Evening and sleep due</span><span class="k"><i style="border:2px dashed var(--primary);color:var(--primary)">…</i>Started</span><span class="k"><i style="background:var(--surface);color:var(--muted)">–</i>Not logged</span><span class="k"><i style="background:var(--surface);position:relative"><span class="qdot" style="top:6px;right:6px"></span></i>Quick log</span></div>' +
@@ -1799,14 +1799,16 @@ var Logic = (() => {
     if (view.edit) { putEntry(base); go(view.ret === 'same' ? { name: 'same', date: e.date, part: view.retPart } : { name: 'summary', date: e.date, part: view.sumPart }); }
     else if (view.index === P.to) {
       var upd = withParts(Object.assign(base, { step: view.index }), pn); putEntry(upd);
-      ui.toast = P.done + (upd.status === 'complete' ? '. Day ' + dayNumber(e.date) + ' is complete.' : '.'); ui.day = today(); ui.backTab = null; go({ name: 'tabs', tab: 'home' });
+      ui.toast = P.done + (upd.status === 'complete' ? '. Day ' + dayNumber(e.date) + ' is complete.' : '.');
+      if (ui.retSum === e.date) { ui.retSum = null; go({ name: 'summary', date: e.date }); return; }
+      ui.day = today(); ui.backTab = null; go({ name: 'tabs', tab: 'home' });
     }
     else { putEntry(Object.assign(base, { step: view.index + 1 })); view = { name: 'wizard', date: e.date, index: view.index + 1, edit: false }; render(true); }
   }
   function wizBack() {
     var e = entries[view.date], P = PARTS[partOf(view.index)];
     if (view.edit) { go(view.ret === 'same' ? { name: 'same', date: e.date, part: view.retPart } : { name: 'summary', date: e.date, part: view.sumPart }); return; }
-    if (view.index === P.from) { if (e.status === 'in_progress' && Object.keys(e.answers).length === 0 && !(e.parts || []).length) dropEntry(e.date); var bt0 = ui.backTab || 'home'; ui.backTab = null; go({ name: 'tabs', tab: bt0 }); return; }
+    if (view.index === P.from) { if (e.status === 'in_progress' && Object.keys(e.answers).length === 0 && !(e.parts || []).length) dropEntry(e.date); if (ui.retSum === e.date) { ui.retSum = null; go({ name: 'summary', date: e.date }); return; } var bt0 = ui.backTab || 'home'; ui.backTab = null; go({ name: 'tabs', tab: bt0 }); return; }
     putEntry(Object.assign({}, e, { step: view.index - 1, updatedAt: now() }));
     view = { name: 'wizard', date: e.date, index: view.index - 1, edit: false }; render(true);
   }
@@ -1818,7 +1820,7 @@ var Logic = (() => {
     if (e && (e.status === 'complete' || e.status === 'awaiting' || (e.parts || []).length)) { go({ name: 'summary', date: date }); return; }
     ui.day = date; go({ name: 'tabs', tab: 'home' });
   }
-  function startPart(date, n) { ensureEntry(date); ui.backTab = 'home'; go({ name: 'wizard', date: date, index: PARTS[n].from, edit: false }); }
+  function startPart(date, n) { ensureEntry(date); if (!ui.retSum) ui.backTab = 'home'; go({ name: 'wizard', date: date, index: PARTS[n].from, edit: false }); }
   function startSame(date, n) {
     var src = copySource(date, n); if (!src) return;
     var P = PARTS[n], prev = entries[date] ? JSON.parse(JSON.stringify(entries[date])) : null;
@@ -1868,16 +1870,20 @@ var Logic = (() => {
       (tl.length ? '<div class="sbdet">' + tl.map(function (x) { return '<div class="rowsum"><span>' + esc(x.label) + '</span><span>' + esc(x.value) + '</span></div>'; }).join('') + '</div>' : '') + rows + '</div>' + more;
   }
   function renderSummary() {
-    var e = entries[view.date]; if (!e) { view = { name: 'tabs', tab: 'home' }; return renderTabs(); }
+    var e = entries[view.date] || { date: view.date, medicationId: null, status: 'in_progress', step: 0, answers: {}, details: {}, parts: [], updatedAt: '' };
     if (e.details.notTaken) {
       var nq = logsOn(e.date);
       return plain({ back: 'sum-done', body: '<h1 tabindex="-1" style="margin-bottom:4px">Day summary</h1><p class="muted">' + (dayNumber(e.date) ? 'Day ' + dayNumber(e.date) + ' · ' : '') + esc(L.formatLong(e.date)) + '</p><div class="card"><h2>Medication not taken</h2><p class="muted" style="margin-bottom:0">You marked this day as a day without medication.</p></div>' +
-        (nq.length ? '<div class="label-up">Logged during the day</div><div class="card">' + nq.map(function (l) { return qlRow(l, false); }).join('') + '</div>' : '') + '<button class="btn" data-action="nt-undo-ask" data-date="' + e.date + '">Undo, I did take it</button>' });
+        (nq.length ? '<div class="label-up">Logged during the day</div><div class="card">' + nq.map(function (l) { return qlRow(l, true); }).join('') + '</div>' : '') + '<button class="btn" data-action="ql-add-day" data-date="' + e.date + '">Add a log</button><button class="btn" data-action="nt-undo-ask" data-date="' + e.date + '">Undo, I did take it</button>' });
     }
     var PV = view.part || 0, qls = PV ? [] : logsOn(e.date);
     var body = '<h1 tabindex="-1" style="margin-bottom:4px">' + (PV ? esc(PARTS[PV].short) : 'Day summary') + '</h1><p class="muted">' + (dayNumber(e.date) ? 'Day ' + dayNumber(e.date) + ' · ' : '') + esc(L.formatLong(e.date)) + '</p>' + (e.copiedFrom && !PV ? '<p class="muted small">Saved as "Same as yesterday" (copied from Day ' + dayNumber(e.copiedFrom) + ').</p>' : '');
     body += (PV ? [PV] : [1, 2, 3]).map(function (n) { return summaryBlock(e, n, PV); }).join('');
-    if (qls.length) body += '<div class="label-up">Logged during the day</div><div class="card">' + qls.map(function (l) { return qlRow(l, false); }).join('') + '</div>';
+    if (qls.length) body += '<div class="label-up">Logged during the day</div><div class="card">' + qls.map(function (l) { return qlRow(l, true); }).join('') + '</div>';
+    if (!PV) body += '<button class="btn" data-action="ql-add-day" data-date="' + e.date + '">Add a log</button>';
+    var blank = [1, 2, 3].every(function (n) { return !partDone(e, n) && !partAnswered(e, n); });
+    if (!PV && blank) body += '<button class="btn" data-action="nt-ask" data-date="' + e.date + '">I didn\'t take it this day</button>';
+    if (!PV && !blank) body += '<button class="btn danger" data-action="day-reset-ask" data-date="' + e.date + '" style="margin-top:16px">Reset the whole day</button>';
     return plain({ back: 'sum-done', body: body });
   }
 
@@ -1902,14 +1908,14 @@ var Logic = (() => {
     var q = ui.ql, rc = recentTags(), dl = QL_DIFF.slice(), hl = QL_HELP.slice();
     if (q.moreD) dl = dl.concat(moreOpts('negative')); if (q.moreH) hl = hl.concat(moreOpts('positive'));
     var html = '<div class="overlay"><button class="backdrop" data-action="ql-close" aria-label="Close"></button><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ql-h"><div class="grab"></div>' +
-      '<div class="shead"><h2 id="ql-h" tabindex="-1">Log how you feel now</h2><button class="link right" data-action="ql-close">Cancel</button></div>' +
-      '<div class="chips" role="radiogroup" aria-label="When" style="margin:8px 0 12px"><span class="small muted" style="align-self:center">When</span><button class="chip" role="radio" aria-checked="' + (q.when === 'now') + '" data-action="ql-when" data-w="now">Now</button><button class="chip" role="radio" aria-checked="' + (q.when === 'earlier') + '" data-action="ql-when" data-w="earlier">Pick a time</button></div>' +
+      '<div class="shead"><h2 id="ql-h" tabindex="-1">' + (q.editId ? 'Edit this log' : q.addDate ? 'Add a log for ' + esc(L.formatShort(q.addDate)) : 'Log how you feel now') + '</h2><button class="link right" data-action="ql-close">Cancel</button></div>' +
+      (q.editId || q.addDate ? '' : '<div class="chips" role="radiogroup" aria-label="When" style="margin:8px 0 12px"><span class="small muted" style="align-self:center">When</span><button class="chip" role="radio" aria-checked="' + (q.when === 'now') + '" data-action="ql-when" data-w="now">Now</button><button class="chip" role="radio" aria-checked="' + (q.when === 'earlier') + '" data-action="ql-when" data-w="earlier">Pick a time</button></div>') +
       (q.when === 'earlier' ? '<div class="field"><label for="ql-time">Time</label><input class="input" id="ql-time" type="time" data-bind="ql-time" value="' + esc(q.time || hhmm()) + '"></div>' : '') +
       (rc.length ? '<div style="margin:8px 0"><b>Logged before</b></div><div class="qchips">' + rc.map(function (r) { var o = optOf(r.pair[0], r.pair[1]); return qchip(r.pair, o.valence, (r.n > 1 ? r.n + '×' : '')); }).join('') + '</div>' : '') +
       '<div style="display:flex;align-items:center;gap:8px;margin:16px 0 8px">' + icon('negative', true) + '<b>Difficult</b></div><div class="qchips">' + dl.map(function (x) { return qchip(x, 'negative'); }).join('') + (q.moreD ? '' : '<button type="button" class="qchip plain" data-action="ql-more" data-w="D">More…</button>') + '</div>' +
       '<div style="display:flex;align-items:center;gap:8px;margin:16px 0 8px">' + icon('positive', true) + '<b>Helped</b></div><div class="qchips">' + hl.map(function (x) { return qchip(x, 'positive'); }).join('') + (q.moreH ? '' : '<button type="button" class="qchip plain" data-action="ql-more" data-w="H">More…</button>') + '</div>' +
       (q.noteOpen || q.note ? '<div class="field" style="margin-top:12px"><label for="ql-note">Note (optional)</label><textarea class="input" id="ql-note" data-bind="ql-note" maxlength="500">' + esc(q.note) + '</textarea></div>' : '<button class="notebtn" data-action="ql-note">+ Add a note</button>') +
-      (q.err ? '<p class="err" role="alert">' + esc(q.err) + '</p>' : '') + '<button class="btn primary" data-action="ql-save" style="margin-top:8px">Save log</button></div></div>';
+      (q.err ? '<p class="err" role="alert">' + esc(q.err) + '</p>' : '') + '<button class="btn primary" data-action="ql-save" style="margin-top:8px">' + (q.editId ? 'Save changes' : 'Save log') + '</button></div></div>';
     return html;
   }
 
@@ -2168,7 +2174,8 @@ var Logic = (() => {
       '<p class="muted">' + text + '</p>' + buttons + '</div></div>';
   }
   function currentDlg() {
-    if (ui.ntAsk && view.name === 'tabs') return dlgHtml('No medication ' + (ui.ntAsk === today() ? 'today' : 'this day') + '?', esc(L.formatLong(ui.ntAsk)) + ' will be saved as a day without medication, with no questions to answer. You can undo it later.', '<button class="btn primary" data-action="nt-yes">Yes, not taken</button><button class="btn" data-action="dlg-close">Cancel</button>');
+    if (ui.resetDay && view.name === 'summary') { var rdn = dayNumber(ui.resetDay); return dlgHtml('Reset the whole day?', 'Every diary answer for ' + esc(L.formatLong(ui.resetDay)) + (rdn ? ' (Day ' + rdn + ')' : '') + ' will be deleted. Quick logs stay, and you can remove them one by one. Afterwards you can answer the questions again or mark the day as not taken. This cannot be undone.', '<button class="btn danger" data-action="day-reset-yes">Yes, reset the day</button><button class="btn" data-action="dlg-close">Keep it</button>'); }
+    if (ui.ntAsk && (view.name === 'tabs' || view.name === 'summary')) return dlgHtml('No medication ' + (ui.ntAsk === today() ? 'today' : 'this day') + '?', esc(L.formatLong(ui.ntAsk)) + ' will be saved as a day without medication, with no questions to answer. You can undo it later.', '<button class="btn primary" data-action="nt-yes">Yes, not taken</button><button class="btn" data-action="dlg-close">Cancel</button>');
     if (ui.ntUndo && entries[ui.ntUndo]) return dlgHtml('Undo this?', esc(L.formatLong(ui.ntUndo)) + ' will no longer be marked as a day without medication. You can then answer the questions for it.', '<button class="btn danger" data-action="nt-undo-yes">Yes, undo</button><button class="btn" data-action="dlg-close">Keep it</button>');
     if (ui.yAsk && view.name === 'tabs') {
       var ya = ui.yAsk, YP = PARTS[ya.part], canSame = !partAnswered(entries[ya.date], ya.part) && copySource(ya.date, ya.part);
@@ -2178,7 +2185,7 @@ var Logic = (() => {
       var rp = ui.resetPart, RP = PARTS[rp], rn = dayNumber(view.date);
       return dlgHtml('Reset ' + RP.short.toLowerCase() + '?', 'Your answers to the ' + plural(RP.to - RP.from + 1, 'question', 'questions') + ' in this part for ' + esc(L.formatLong(view.date)) + (rn ? ' (Day ' + rn + ')' : '') + ' will be deleted, so you can answer them again. The other parts and quick logs stay. This cannot be undone.', '<button class="btn danger" data-action="part-reset-yes">Yes, reset ' + esc(RP.short.toLowerCase()) + '</button><button class="btn" data-action="dlg-close">Keep it</button>');
     }
-    if (view.name === 'tabs' && ui.rmQl) return dlgHtml('Remove this log?', 'It will be deleted from the day and from your overview.', '<button class="btn danger" data-action="ql-rm-yes" data-id="' + esc(ui.rmQl) + '">Yes, remove</button><button class="btn" data-action="dlg-close">Keep it</button>');
+    if ((view.name === 'tabs' || view.name === 'summary') && ui.rmQl) return dlgHtml('Remove this log?', 'It will be deleted from the day and from your overview.', '<button class="btn danger" data-action="ql-rm-yes" data-id="' + esc(ui.rmQl) + '">Yes, remove</button><button class="btn" data-action="dlg-close">Keep it</button>');
     if (view.name === 'tabs' && view.tab === 'settings' && ui.setMode === 'wipe') return dlgHtml('Delete everything?', 'Every day and your medication details will be removed from your database. This cannot be undone. Export a backup first if you want to keep your diary.', '<button class="btn" data-action="export-json">Export a backup first</button><button class="btn danger" data-action="wipe-confirm">Delete everything</button><button class="btn" data-action="dlg-close">Cancel</button>');
     if (view.name === 'import' && view.stage === 'confirm' && view.plan) return dlgHtml('Replace ' + plural(view.plan.conflicts.length, 'day', 'days') + '?', 'The answers saved here for those days will be replaced by the imported version. This cannot be undone.', '<button class="btn danger" data-action="imp-write">Replace</button><button class="btn" data-action="dlg-close">Go back</button>');
     if (view.name === 'import' && view.stage === 'done') return dlgHtml('Import finished', plural(view.written, 'day was', 'days were') + ' written to your database.', '<button class="btn" data-action="imp-done">Done</button>');
@@ -2205,13 +2212,13 @@ var Logic = (() => {
         if (ui.obStep === 3) { settings = { onboarded: true, medications: [{ id: newId(), name: ui.obName.trim(), doseMg: parseDose(ui.obDose), startDate: ui.obStart }] }; saveSettings(); go({ name: 'tabs', tab: 'home' }); break; }
         ui.obStep++; ui.err = ''; render(); break;
       case 'toast-close': ui.toast = ''; var tn = document.getElementById('toast'); if (tn) tn.remove(); break;
-      case 'tab': if (d.tab === 'overview') ui.ovDays = 0; ui.toast = ''; ui.rmQl = null; ui.backTab = null; view = { name: 'tabs', tab: d.tab }; ui.setMode = 'list'; render(true); break;
+      case 'tab': ui.retSum = null; if (d.tab === 'overview') ui.ovDays = 0; ui.toast = ''; ui.rmQl = null; ui.backTab = null; view = { name: 'tabs', tab: d.tab }; ui.setMode = 'list'; render(true); break;
       case 'reload-app': try { location.reload(); } catch (x) { ui.toast = 'Close the app and open it again to update.'; render(true); } break;
       case 'goto-day': ui.day = d.date; render(true); break;
       case 'day-prev': ui.day = L.addDays(ui.day, -1); render(); break;
       case 'day-next': if (ui.day < today()) ui.day = L.addDays(ui.day, 1); render(); break;
       case 'open-day': if (d.from) ui.backTab = d.from; openDay(d.date); break;
-      case 'cal-day': if (entries[d.date]) { ui.backTab = 'history'; ui.calSel = d.date; openDay(d.date); } else { ui.calSel = d.date; render(); } break;
+      case 'cal-day': if (d.date > today()) break; ui.backTab = 'history'; ui.calSel = d.date; ui.retSum = null; go({ name: 'summary', date: d.date }); break;
       case 'cal-prev': calSync(ui.calIdx - 1, true); break;
       case 'cal-next': calSync(ui.calIdx + 1, true); break;
       case 'y-part': var yn = Number(d.part), ye2 = entries[d.date];
@@ -2219,11 +2226,11 @@ var Logic = (() => {
         else if (partAvailable(d.date, yn)) { ui.yAsk = { date: d.date, part: yn }; render(true); }
         else { ui.backTab = 'home'; openDay(d.date); }
         break;
-      case 'start-part': startPart(d.date, Number(d.part)); break;
-      case 'same': ui.backTab = 'home'; startSame(d.date, Number(d.part)); break;
-      case 'same-back': var se = entries[view.date], sr = ui.sameRestore; if (sr && sr.date === view.date) { if (sr.none) dropEntry(view.date); else putEntry(sr); } ui.sameRestore = null; var sbt = ui.backTab || 'home'; ui.backTab = null; go({ name: 'tabs', tab: sbt }); break;
+      case 'start-part': ui.retSum = view.name === 'summary' ? view.date : null; startPart(d.date, Number(d.part)); break;
+      case 'same': ui.retSum = view.name === 'summary' ? view.date : null; if (!ui.retSum) ui.backTab = 'home'; startSame(d.date, Number(d.part)); break;
+      case 'same-back': var se = entries[view.date], sr = ui.sameRestore; if (sr && sr.date === view.date) { if (sr.none) dropEntry(view.date); else putEntry(sr); } ui.sameRestore = null; if (ui.retSum === view.date) { ui.retSum = null; go({ name: 'summary', date: view.date }); break; } var sbt = ui.backTab || 'home'; ui.backTab = null; go({ name: 'tabs', tab: sbt }); break;
       case 'same-edit': go({ name: 'wizard', date: view.date, index: Number(d.i), edit: true, ret: 'same', retPart: view.part }); break;
-      case 'same-save': var ss = entries[view.date], sp = view.part; putEntry(withParts(Object.assign({}, ss, { step: PARTS[sp].to }), sp)); ui.sameRestore = null; ui.toast = PARTS[sp].done + '.'; ui.day = today(); ui.backTab = null; go({ name: 'tabs', tab: 'home' }); break;
+      case 'same-save': var ss = entries[view.date], sp = view.part; putEntry(withParts(Object.assign({}, ss, { step: PARTS[sp].to }), sp)); ui.sameRestore = null; ui.toast = PARTS[sp].done + '.'; if (ui.retSum === view.date) { ui.retSum = null; go({ name: 'summary', date: view.date }); break; } ui.day = today(); ui.backTab = null; go({ name: 'tabs', tab: 'home' }); break;
       case 'same-scratch': var sr2 = ui.sameRestore, sp2 = view.part; if (sr2 && sr2.date === view.date) { if (sr2.none) dropEntry(view.date); else putEntry(sr2); } ui.sameRestore = null; startPart(view.date, sp2); break;
       case 'ql-open': ui.toast = ''; ui.ql = { when: 'now', time: '', sel: {}, moreD: false, moreH: false, note: '', noteOpen: false, err: '' }; render(); break;
       case 'ql-close': ui.ql = null; render(); break;
@@ -2235,8 +2242,12 @@ var Logic = (() => {
         var items = Object.keys(ui.ql.sel).map(function (k) { var pr = k.split('.'); return { q: pr[0], o: pr[1] }; }), tm = ui.ql.when === 'now' ? hhmm() : ui.ql.time;
         if (!items.length) { ui.ql.err = 'Choose at least one thing to log.'; render(); break; }
         if (!L.isValidTime(tm)) { ui.ql.err = 'Enter the time like 14:30.'; render(); break; }
-        putQuickLog({ id: newId(), date: today(), time: tm, items: items, note: ui.ql.note.trim() || undefined, createdAt: now() });
+        if (ui.ql.editId) { putQuickLog({ id: ui.ql.editId, date: ui.ql.editDate, time: tm, items: items, note: ui.ql.note.trim() || undefined, createdAt: ui.ql.editCreated || now() }); ui.ql = null; ui.toast = 'Log updated.'; render(); break; }
+        putQuickLog({ id: newId(), date: ui.ql.addDate || today(), time: tm, items: items, note: ui.ql.note.trim() || undefined, createdAt: now() });
         ui.ql = null; ui.toast = 'Logged at ' + tm + '.'; ui.day = ui.day; render(); break;
+      case 'ql-add-day': ui.toast = ''; ui.ql = { addDate: d.date, when: 'earlier', time: d.date === today() ? hhmm() : '12:00', sel: {}, moreD: false, moreH: false, note: '', noteOpen: false, err: '' }; render(); break;
+      case 'ql-edit': var qe = null; Object.keys(quickLogs).forEach(function (dk) { quickLogs[dk].forEach(function (x) { if (x.id === d.id) qe = x; }); });
+        if (qe) { var qsel = {}; qe.items.forEach(function (it) { qsel[it.q + '.' + it.o] = 1; }); ui.toast = ''; ui.ql = { editId: qe.id, editDate: qe.date, editCreated: qe.createdAt, when: 'earlier', time: qe.time, sel: qsel, moreD: true, moreH: true, note: qe.note || '', noteOpen: !!qe.note, err: '' }; render(); } break;
       case 'ql-rm': ui.rmQl = d.id; render(); break;
       case 'ql-rm-yes': removeQuickLog(d.id); ui.rmQl = null; render(); break;
       case 'ov': ui.ovDays = Number(d.days); render(); break;
@@ -2255,10 +2266,12 @@ var Logic = (() => {
       case 'y-answer': var ya3 = ui.yAsk; ui.yAsk = null; startPart(ya3.date, ya3.part); break;
       case 'reset-part': ui.resetPart = Number(d.p); render(true); break;
       case 'part-reset-yes': var rpn = ui.resetPart; ui.resetPart = 0; resetPart(view.date, rpn); break;
+      case 'day-reset-ask': ui.resetDay = d.date; render(); break;
+      case 'day-reset-yes': var rdd = ui.resetDay; ui.resetDay = null; if (rdd) { dropEntry(rdd); ui.sameRestore = null; ui.toast = 'The day was reset.'; } render(true); break;
       case 'nt-ask': ui.ntAsk = d.date; render(); break;
       case 'nt-yes': var ntd = ui.ntAsk; ui.ntAsk = null; if (ntd && (!entries[ntd] || !Object.keys(entries[ntd].answers).length)) { markNotTaken(ntd); ui.toast = 'Saved as a day without medication.'; } render(); break;
       case 'nt-undo-ask': ui.ntUndo = d.date; render(); break;
-      case 'nt-undo-yes': var ntu = ui.ntUndo; ui.ntUndo = null; if (ntu && entries[ntu] && entries[ntu].details.notTaken && !Object.keys(entries[ntu].answers).length) { dropEntry(ntu); ui.toast = 'Undone.'; if (view.name === 'summary') { ui.day = today(); var bt9 = ui.backTab || 'home'; ui.backTab = null; go({ name: 'tabs', tab: bt9 }); break; } } render(); break;
+      case 'nt-undo-yes': var ntu = ui.ntUndo; ui.ntUndo = null; if (ntu && entries[ntu] && entries[ntu].details.notTaken && !Object.keys(entries[ntu].answers).length) { dropEntry(ntu); ui.toast = 'Undone.'; } render(); break;
       case 'sum-done': ui.resetPart = 0; var bt = ui.backTab || 'home'; ui.backTab = null; go({ name: 'tabs', tab: bt }); break;
       // settings
       case 'set-dose': ui.setMode = 'dose'; ui.fDose = ''; ui.fStart = today(); ui.err = ''; render(true); break;
@@ -2324,7 +2337,7 @@ var Logic = (() => {
     render(true);
   }
   function dlgClose() {
-    if (ui.ntAsk) ui.ntAsk = null; else if (ui.ntUndo) ui.ntUndo = null; else if (ui.yAsk) ui.yAsk = null; else if (ui.resetPart) ui.resetPart = 0; else if (ui.rmQl) ui.rmQl = null; else if (ui.setMode === 'wipe') ui.setMode = 'list';
+    if (ui.resetDay) ui.resetDay = null; else if (ui.ntAsk) ui.ntAsk = null; else if (ui.ntUndo) ui.ntUndo = null; else if (ui.yAsk) ui.yAsk = null; else if (ui.resetPart) ui.resetPart = 0; else if (ui.rmQl) ui.rmQl = null; else if (ui.setMode === 'wipe') ui.setMode = 'list';
     else if (view.name === 'import' && view.stage === 'confirm') view.stage = 'review';
     else if (view.name === 'import' && view.stage === 'done') { ui.day = today(); go(settings.onboarded ? { name: 'tabs', tab: 'home' } : { name: 'onboarding' }); return; }
     render(true);
