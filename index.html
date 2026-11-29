@@ -208,8 +208,7 @@ textarea.input { min-height: 120px; resize: vertical; }
 .day.st-missed { background: var(--surface); color: var(--muted); }
 .day.st-future { color: var(--muted); opacity: .45; cursor: default; }
 .day.st-blank { color: var(--muted); }
-.day.today { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
-.day.sel { border-color: var(--text); }
+.day.today { border: 2px solid var(--text); }
 .qdot { position: absolute; top: 4px; right: 5px; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; background: var(--bg); border: 2px solid var(--primary); }
 .day.st-done .qdot { border-color: var(--on-primary); background: var(--primary); }
 .legend2 { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 4px; font-size: 14px; color: var(--muted); }
@@ -290,7 +289,7 @@ html[data-hv="1"] body { background: linear-gradient(to top, var(--hv-bottom), v
 .hv-go { flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--hv-pink); color: #fff; }
 .hv-mini .hv-go { width: 24px; height: 24px; }
 .hv-rule { height: 1px; background: var(--hv-softlilac); margin-top: 8px; }
-.hv-trow { display: flex; align-items: center; justify-content: space-between; }
+.hv-trow { display: flex; align-items: center; justify-content: space-between; margin-top: -7.5px; }
 .hv-trow h2 { margin: 0; font-size: 19px; line-height: 25px; font-weight: 700; }
 .hv-linkb { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 0 0 8px; background: none; border: 0; color: var(--hv-pink); font-size: 13px; line-height: 18px; font-weight: 700; }
 .hv-linkb[aria-disabled="true"] { opacity: .45; }
@@ -373,7 +372,9 @@ h2 { font-size: 19px; line-height: 25px; font-weight: 700; }
 .day.st-done { background: var(--pink); color: #fff; }
 .day.st-progress, .day.st-wait { border-color: var(--pink); color: var(--primary); }
 .day.st-wait { background: var(--surface); }
-.day.today { box-shadow: 0 0 0 3px var(--hv-bottom), 0 0 0 5px var(--text); }
+.day.today { border: 2px solid var(--text); }
+.day.today.st-progress { border: 2px solid var(--text); }
+.day.today.st-progress::after { content: ''; position: absolute; inset: -2px; border: 2px dashed var(--pink); border-radius: 14px; pointer-events: none; }
 .qdot { border-color: var(--pink); background: var(--surface); }
 .day.st-done .qdot { border-color: #fff; background: var(--pink); }
 .histrow { border-bottom-color: var(--line); }
@@ -1675,20 +1676,20 @@ var Logic = (() => {
   function monthTitle(mo) { return new Date(mo.y, mo.m, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); }
   function dayState(key, first, t) {
     var e = entries[key];
-    if (e) return e.status === 'complete' ? 'done' : e.status === 'awaiting' ? 'wait' : 'progress';
+    if (e) return e.status === 'complete' ? 'done' : 'progress';
     if (key > t) return 'future';
     return first && key >= first ? 'missed' : 'blank';
   }
   var SYM = { done: '✓', wait: '✓', progress: '…', missed: '–', future: '', blank: '' };
-  var STATE_WORD = { done: 'logged', wait: 'evening and sleep still to answer', progress: 'started, not finished', missed: 'not logged', future: 'not yet', blank: 'not logged' };
+  var STATE_WORD = { done: 'logged', wait: 'evening and sleep still to answer', progress: 'partly logged', missed: 'not logged', future: 'not yet', blank: 'not logged' };
   function monthHtml(mo, first, t) {
     var lead = (new Date(mo.y, mo.m, 1).getDay() + 6) % 7, n = new Date(mo.y, mo.m + 1, 0).getDate(), cells = '';
     for (var k = 0; k < lead; k++) cells += '<span></span>';
     for (var d = 1; d <= n; d++) {
       var key = mo.y + '-' + pad2(mo.m + 1) + '-' + pad2(d), st = dayState(key, first, t), cls = 'day st-' + st + (key === t ? ' today' : '') + (ui.calSel === key ? ' sel' : '');
-      var hasQl = !!quickLogs[key], label = L.formatLong(key) + ', ' + STATE_WORD[st] + (hasQl ? ', with quick logs' : '') + (key === t ? ', today' : '');
+      var nt = !!(entries[key] && entries[key].details.notTaken), hasQl = !!quickLogs[key], label = L.formatLong(key) + ', ' + (nt ? 'medication not taken' : STATE_WORD[st]) + (hasQl ? ', with quick logs' : '') + (key === t ? ', today' : '');
       if (st === 'future') cells += '<div class="' + cls + '" aria-label="' + esc(label) + '"><span class="dn">' + d + '</span><span class="sym"></span></div>';
-      else cells += '<button class="' + cls + '" data-action="cal-day" data-date="' + key + '" aria-label="' + esc(label) + '"><span class="dn">' + d + '</span><span class="sym" aria-hidden="true">' + SYM[st] + '</span>' + (hasQl ? '<span class="qdot" aria-hidden="true"></span>' : '') + '</button>';
+      else cells += '<button class="' + cls + '" data-action="cal-day" data-date="' + key + '" aria-label="' + esc(label) + '"><span class="dn">' + d + '</span><span class="sym" aria-hidden="true">' + (nt ? '✗' : SYM[st]) + '</span>' + (hasQl ? '<span class="qdot" aria-hidden="true"></span>' : '') + '</button>';
     }
     return '<section class="month" aria-label="' + esc(monthTitle(mo)) + '"><div class="dow" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="grid">' + cells + '</div></section>';
   }
@@ -1699,7 +1700,7 @@ var Logic = (() => {
     var sel = null;
     return '<div class="calhead"><button class="calnav" data-action="cal-prev" aria-label="Previous month"' + (ui.calIdx === 0 ? ' disabled' : '') + '>‹</button><h2 id="cal-title" aria-live="polite">' + esc(monthTitle(months[ui.calIdx])) + '</h2><button class="calnav" data-action="cal-next" aria-label="Next month"' + (ui.calIdx === months.length - 1 ? ' disabled' : '') + '>›</button></div>' +
       '<div class="cal" id="cal" role="group" aria-label="Month calendar. Swipe sideways for other months.">' + months.map(function (mo) { return monthHtml(mo, first, t); }).join('') + '</div>' +
-      '<div class="legend2" aria-label="Key"><span class="k"><i style="background:var(--primary);color:var(--on-primary)">✓</i>Logged</span><span class="k"><i style="border:2px solid var(--primary);color:var(--primary)">✓</i>Evening and sleep due</span><span class="k"><i style="border:2px dashed var(--primary);color:var(--primary)">…</i>Started</span><span class="k"><i style="background:var(--surface);color:var(--muted)">–</i>Not logged</span><span class="k"><i style="background:var(--surface);position:relative"><span class="qdot" style="top:6px;right:6px"></span></i>Quick log</span></div>' +
+      '<div class="legend2" aria-label="Key"><span class="k"><i style="background:var(--primary);color:var(--on-primary)">✓</i>Logged</span><span class="k"><i style="border:2px dashed var(--primary);color:var(--primary)">…</i>Partly logged</span><span class="k"><i style="background:var(--surface);color:var(--muted)">–</i>Not logged</span><span class="k"><i style="background:var(--surface);position:relative"><span class="qdot" style="top:6px;right:6px"></span></i>Quick log</span></div>' +
       '<p class="muted small" style="margin-top:8px">' + (keys.length ? plural(done, 'day', 'days') + ' logged' + (started ? ', ' + started + ' started' : '') + '. ' : '') + 'Tap a day to open it. Swipe sideways for earlier months.</p>' +
       (sel ? '<div class="card"><h2>' + esc(L.formatLong(sel)) + '</h2><p class="muted">' + (logsOn(sel).length ? 'No diary for this day yet.' : 'Nothing logged for this day yet.') + '</p>' + (logsOn(sel).length ? '<div class="label-up" style="margin-top:0">Quick logs</div>' + logsOn(sel).map(function (l) { return qlRow(l, false); }).join('') : '') + '<button class="btn primary" data-action="open-day" data-date="' + sel + '" data-from="history">Open this day</button><button class="btn" data-action="nt-ask" data-date="' + sel + '">I didn\'t take it this day</button></div>' : '');
   }
@@ -1709,7 +1710,7 @@ var Logic = (() => {
     var tt = document.getElementById('cal-title'); if (tt) tt.textContent = monthTitle(months[idx]);
     var pv = app.querySelector('[data-action="cal-prev"]'), nx = app.querySelector('[data-action="cal-next"]');
     if (pv) pv.disabled = idx === 0; if (nx) nx.disabled = idx === months.length - 1;
-    var c = document.getElementById('cal'); if (c && smooth) c.scrollTo({ left: idx * c.clientWidth, behavior: 'smooth' });
+    var c = document.getElementById('cal'); if (c && smooth) { calLock = Date.now() + 500; c.scrollTo({ left: idx * c.clientWidth, behavior: 'smooth' }); }
   }
   function barRows(rows, logged, cls) {
     if (!rows.length) return '<p class="muted small">Nothing recorded yet.</p>';
@@ -2351,11 +2352,13 @@ var Logic = (() => {
     saveSettings();
     view.written = res.entries.length; view.stage = 'done'; render(true);
   }
-  var calTimer = null;
+  var calTimer = null, calRaf = 0, calLock = 0;
   app.addEventListener('scroll', function (ev) {
     var c = ev.target; if (!c || c.id !== 'cal') return;
-    clearTimeout(calTimer);
-    calTimer = setTimeout(function () { if (!c.isConnected || c !== document.getElementById('cal')) return; var w = c.clientWidth || 1, idx = Math.round(c.scrollLeft / w); if (idx !== ui.calIdx) calSync(idx, false); }, 80);
+    // Update the month title as soon as the swipe passes halfway, not after the scrolling has fully stopped.
+    var sync = function () { if (!c.isConnected || c !== document.getElementById('cal') || Date.now() < calLock) return; var w = c.clientWidth || 1, idx = Math.round(c.scrollLeft / w); if (idx !== ui.calIdx) calSync(idx, false); };
+    if (!calRaf) calRaf = requestAnimationFrame(function () { calRaf = 0; sync(); });
+    clearTimeout(calTimer); calTimer = setTimeout(sync, 120);
   }, true);
   app.addEventListener('input', function (ev) {
     var t = ev.target, b = t.getAttribute && t.getAttribute('data-bind'); if (!b) return;
